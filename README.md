@@ -85,6 +85,7 @@ cp -R egara/skills/egara .claude/skills/
 ## 外に送る物
 - 頼んだ言葉と会話は、Claude Code から Anthropic に送られます
 - 組み立てた文と、参照に使う一覧のコマの絵は、Codex から OpenAI に送られます
+- できた一覧と絵を、スマホやブラウザでも見られるように、Claude の会話に送ることがあります
 - `egara.py` は、外と通信しません
 
 ## 置き場所

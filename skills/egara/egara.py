@@ -59,6 +59,11 @@ def font(size):
     die('日本語の書体が見つかりません（Linux なら Noto Sans CJK を入れてください）')
 
 
+def clean(t):
+    """受け取った文を1行にし、' を ’ に替える。この文は、あとで Codex に渡す命令の中にも入るため。"""
+    return ' '.join(t.split()).replace("'", '’')
+
+
 def board_of(db):
     """今の題材の見本。なければ None（用意してある見本を使う）。"""
     return next((b for b in db.get('boards', []) if b['id'] == db.get('board')), None)
@@ -209,6 +214,8 @@ def main():
     p = sub.add_parser('undo'); p.add_argument('number', type=int, nargs='?')
     p = sub.add_parser('open'); p.add_argument('path')
     o = a.parse_args()
+    for k in ('title', 'scene', 'read', 'text', 'name'):
+        if getattr(o, k, None): setattr(o, k, clean(getattr(o, k)))
     if o.cmd == 'open':
         p = pathlib.Path(o.path).resolve()   # 開くのは、自分の置き場所にある絵だけ
         if p.suffix not in ('.png', '.jpg') or not p.is_relative_to(HOME.resolve()) or not p.is_file(): die('開ける絵ではありません')
