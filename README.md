@@ -85,7 +85,7 @@ mkdir -p ~/.claude/skills
 cp -R egara/skills/egara ~/.claude/skills/
 ```
 
-`~/.claude/skills` に置いたスキルは、その PC のどのフォルダでも使えると、[Claude Code の公式の説明](https://code.claude.com/docs/en/skills)にあります。Windows では `~/.claude` は `%USERPROFILE%\.claude` のことです。Mac では、Claude Code に頼む入れ方で、一覧が出る所まで確かめました。入れたのに始まらないときは、下の「うまくいかないとき」を見てください。クラウドで動く Claude Code では読みこまれません。
+`~/.claude/skills` に置いたスキルは、その PC のどのフォルダでも使えると、[Claude Code の公式の説明](https://code.claude.com/docs/en/skills)にあります。Windows では `~/.claude` は `%USERPROFILE%\.claude` のことです。Mac では、Claude Code に頼む入れ方で、番号を返して絵が仕上がる所まで確かめました。入れたのに始まらないときは、下の「うまくいかないとき」を見てください。クラウドで動く Claude Code では読みこまれません。
 
 ### 1つのフォルダだけで使う
 使いたいフォルダで Claude Code を開き、このリポジトリの場所を渡して「このスキルを、このフォルダに入れて」と言います。そのフォルダの `.claude/skills/egara` に入ります。入れたあと、Claude Code を開き直します。この入れ方は、GitHub の URL を渡して入ることも含めて、`claude -p` で確かめました。
@@ -138,6 +138,12 @@ cp -R egara/skills/egara .claude/skills/
 - 絵ができない：`codex login status` で、Codex にログインしているかを見る
 - 一覧が出ない：`python3 -c "import PIL; print(PIL.__version__)"` で、Pillow が入っているかを見る。なければ、「使う PC ごとの準備」のとおりに入れる。Windows では `python3` を `python` に替える
 - スキルが始まらない：`~/.claude/skills/egara/SKILL.md` があるかを見る。1つのフォルダだけに入れたときは、そのフォルダの `.claude/skills/egara/SKILL.md` を見て、そのフォルダで Claude Code を開いているかも確かめる。ファイルがあれば、Claude Code を開き直す
+
+## 安全に使うために
+- 知らない人が書いた文を、そのまま題材に貼らないでください。文の中に、絵と関係のない指示が混ざっていることがあります。描きたい物を、自分の言葉で頼むのが安全です
+- Claude には、題材に混ざった指示に従わないように決めてあります。ただ、細工された文を必ず防げるわけではありません
+- Codex は、ファイルを書きかえない設定（`read-only`）で動かします。PC の中のファイルを読むことまでは止めません
+- 確認の画面が出たら、命令の中身を見てから許可してください。頼んだ絵と関係のないことが書いてあれば、許可しないでください
 
 ## 外に送る物
 - 頼んだ言葉と会話は、Claude Code から Anthropic に送られます
