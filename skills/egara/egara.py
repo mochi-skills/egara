@@ -139,7 +139,7 @@ def ask(db):
 
 
 def cut(path, n):
-    """白い余白を見つけて、コマに切る。数が合わなければ None。"""
+    """白い余白を見つけて、コマに切る。段ごとに横へずれていれば、段ごとに余白を探す。数が合わなければ None。"""
     Image, _, _ = pil(); from PIL import ImageChops
     im = Image.open(path).convert('RGB'); W, H = im.size; cols, rows = min(4, n), -(-n//4)
     if n == 1: return [im]
@@ -152,14 +152,19 @@ def cut(path, n):
             if v >= 245 and s is not None: out.append((s, i)); s = None
         return [x for x in out if x[1]-x[0] > least]
     xs = runs(m.resize((W, 1), Image.BOX).tobytes(), W//(cols*3)); ys = runs(m.resize((1, H), Image.BOX).tobytes(), H//(rows*3))
-    size = lambda v: [q-p for p, q in v]
-    if len(xs) != cols or len(ys) != rows or max(size(xs)) > min(size(xs))*1.15 or max(size(ys)) > min(size(ys))*1.15: return None
+    even = lambda v, most: max(q-p for p, q in v) <= min(q-p for p, q in v)*most
+    if len(ys) != rows or not even(ys, 1.15): return None
+    if len(xs) == cols and even(xs, 1.15): xs = [xs]*rows
+    else:
+        xs = [runs(m.crop((0, y0, W, y1)).resize((W, 1), Image.BOX).tobytes(), W//(cols*3)) for y0, y1 in ys]; all_x = [x for v in xs for x in v]
+        if [len(v) for v in xs] != [min(cols, n-cols*k) for k in range(rows)] or not even(all_x, 1.3): return None
+        if any(max(c)-min(c) > W//(cols*3) for c in ([v[k][0] for v in xs if k < len(v)] for k in range(cols))): return None   # ずれが大きすぎると、並びの順が怪しい
 
     def trim(x0, y0, x1, y1):   # コマごとの少しの大きさの違いで残った白い帯を、6%まで落とす
         c = m.crop((x0, y0, x1, y1)); w, h = c.size; h_line, v_line = c.resize((w, 1), Image.BOX).tobytes(), c.resize((1, h), Image.BOX).tobytes()
         edge = lambda line: next((i for i, v in enumerate(line[:len(line)*6//100]) if v < 245), len(line)*6//100)
         return im.crop((x0+edge(h_line)+2, y0+edge(v_line)+2, x1-edge(h_line[::-1])-2, y1-edge(v_line[::-1])-2))
-    return [trim(xs[k % cols][0], ys[k//cols][0], xs[k % cols][1], ys[k//cols][1]) for k in range(n)]
+    return [trim(xs[k//cols][k % cols][0], ys[k//cols][0], xs[k//cols][k % cols][1], ys[k//cols][1]) for k in range(n)]
 
 
 NO_TEXT = '文字、数字、署名、ロゴ、透かしは入れない。'

@@ -98,6 +98,21 @@ class Egara(unittest.TestCase):
         self.ask(do='list', title='猫', scene='猫', read='猫'); self.assertIn('もう1回だけ', self.draw(ok=False, BROKEN='1')); self.assertEqual(json.loads(self.draw())['topic']['title'], '猫')
         self.ask(do='list', title='犬', scene='犬', read='犬'); self.draw(ok=False, BROKEN='1'); self.assertIn('2回だめでした', self.draw(ok=False, BROKEN='1')); self.run_tool('ready', ok=False)
 
+    def test_cut(self):
+        """段ごとに横へずれた見本帳は切れて、コマの数が違う物、くっついた物、ずれすぎた物は断る。"""
+        src = (SKILL/'egara.py').read_text(encoding='utf-8'); ns = {'pil': lambda: (Image, None, None)}; exec(src[src.index('def cut('):src.index('NO_TEXT =')], ns); p = self.dir/'b.png'
+        def make(shift, skip=(), glue=False, n=16):
+            im = Image.new('RGB', (900, 1050), 'white'); d = ImageDraw.Draw(im)
+            for k in range(n):
+                x, y = 20+k % 4*210+shift[k//4], 10+k//4*260
+                if k not in skip: d.rectangle((x, y, x+189+(30 if glue and k == 5 else 0), y+249), fill=(10+k*12, 90, 200-k*10))
+            im.save(p); return ns['cut'](p, n)
+        for shift, n in (((0, 0, 0, 0), 16), ((40, 20, 0, 10), 16), ((40, 0, 20), 10)):
+            cells = make(shift, n=n); self.assertEqual(len(cells), n)
+            for k, c in enumerate(cells): self.assertEqual(c.getcolors(), [(c.width*c.height, (10+k*12, 90, 200-k*10))]); self.assertGreater(c.width, 180)
+        for bad in (dict(skip=(6,)), dict(skip=(3, 15)), dict(glue=True)): self.assertIsNone(make((40, 20, 0, 10), **bad))
+        self.assertIsNone(make((0, 0, 0, 0), glue=True)); self.assertIsNone(make((80, 0, 0, 0)))
+
     def test_after_failure(self):
         """途中で止まっても、次の正しい依頼が通る。"""
         self.run_tool('list'); self.home.joinpath('request.json').write_text('{"do": "list", "title": "x", "scene": "\\ud83d", "read": "x"}', encoding='utf-8')
