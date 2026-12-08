@@ -10,6 +10,7 @@ SKILL = pathlib.Path(__file__).resolve().parent
 HOME = pathlib.Path(os.environ.get('EGARA_HOME') or pathlib.Path.home()/'.local/share/egara16').expanduser()
 DB = HOME/'styles.json'
 PER = 16   # 1枚の見本帳に並べる数
+for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8')   # Windows では、そのままだと日本語を出せないことがある
 
 
 def die(msg):
@@ -21,7 +22,8 @@ def pil():
         from PIL import Image, ImageDraw, ImageFont
         return Image, ImageDraw, ImageFont
     except ImportError:
-        die('Pillow がありません（python3 -m pip install pillow）。入れてよいか、使う人に聞いてください')
+        how = {'Windows': 'python -m pip install pillow', 'Linux': 'Ubuntu と Debian なら sudo apt install python3-pil'}.get(platform.system(), 'python3 -m pip install pillow')
+        die(f'Pillow がありません（{how}）。入れてよいか、使う人に聞いてください')
 
 
 def load():
@@ -50,13 +52,15 @@ def find(db, n):
 
 def font(size):
     _, _, F = pil()
-    for p in ('/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc', '/System/Library/Fonts/Hiragino Sans GB.ttc',
+    own = os.environ.get('EGARA_FONT')   # 自分で書体を選ぶとき
+    if own and not os.path.exists(own): die(f'EGARA_FONT の書体がありません: {own}')
+    for p in filter(None, (own, '/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc', '/System/Library/Fonts/Hiragino Sans GB.ttc',
               'C:/Windows/Fonts/YuGothB.ttc', 'C:/Windows/Fonts/meiryob.ttc', 'C:/Windows/Fonts/msgothic.ttc',
               '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', '/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc',
-              '/usr/share/fonts/truetype/fonts-japanese-gothic.ttf'):
+              '/usr/share/fonts/truetype/fonts-japanese-gothic.ttf')):
         if os.path.exists(p):
             return F.truetype(p, size)
-    die('日本語の書体が見つかりません（Linux なら Noto Sans CJK を入れてください）')
+    die('日本語の書体が見つかりません。Ubuntu と Debian なら sudo apt install fonts-noto-cjk で入ります。ほかは、日本語の書体のファイルの場所を、環境変数 EGARA_FONT に入れてください')
 
 
 def clean(t):
@@ -106,8 +110,8 @@ def starter_sheet(db):
 
 def show(db):
     """今の一覧と、仕上げ・変更に要る物を出す。"""
-    b = board_of(db); out = dict(sheet=str(HOME/b['sheet'] if b else starter_sheet(db)), topic=b and {k: b[k] for k in ('title', 'scene', 'read')}, starter_sheet=str(starter_sheet(db)))
-    out['styles'] = [dict(number=s['number'], name=now(s)['name'], text=now(s)['text'], cell=str(picture_of(db, s, b))) for s in db['styles']]
+    b = board_of(db); out = dict(sheet=(HOME/b['sheet'] if b else starter_sheet(db)).as_posix(), topic=b and {k: b[k] for k in ('title', 'scene', 'read')}, starter_sheet=starter_sheet(db).as_posix())
+    out['styles'] = [dict(number=s['number'], name=now(s)['name'], text=now(s)['text'], cell=picture_of(db, s, b).as_posix()) for s in db['styles']]
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 
@@ -127,7 +131,7 @@ def ask(db):
     if n > 1: L += ['コマの順: 上の段の左から右、次の段の左から右。']
     for i, k in enumerate(part): L += [(f'コマ{i+1}（{i//cols+1}段目の左から{i % cols+1}つ目） ' if n > 1 else '')+now(find(db, k))['text']]
     L += ['文字、数字、署名、ロゴ、透かしは、どこにも入れない。実在の作品のキャラクターに似せない。']
-    if not first: print('reference', HOME/t['cells'][str(t['numbers'][0])])
+    if not first: print('reference', (HOME/t['cells'][str(t['numbers'][0])]).as_posix())
     print('--- 文 ---'); print('\n'.join(L))
 
 
@@ -191,7 +195,7 @@ def add_board(db, events):
     if not cells:
         t['fails'] += 1
         if t['fails'] >= 2: db['board'] = None; db['draft'] = None
-        save_db(db); die(f'{why}\n'+('もう1回だけ、同じ文で作り直してください' if t['fails'] < 2 else f'2回だめでした。作り直さず、使う人に選んでもらってください。用意してある見本: {starter_sheet(db)}'))
+        save_db(db); die(f'{why}\n'+('もう1回だけ、同じ文で作り直してください' if t['fails'] < 2 else f'2回だめでした。作り直さず、使う人に選んでもらってください。用意してある見本: {starter_sheet(db).as_posix()}'))
     d = HOME/'boards'/f"{t['id']:03}"; d.mkdir(parents=True, exist_ok=True)
     for n, c in zip(part, cells):
         c.resize((864, round(c.height*864/c.width)), Image.LANCZOS).save(d/f'{n:02}.jpg', quality=95); t['cells'][str(n)] = f"boards/{t['id']:03}/{n:02}.jpg"
@@ -219,8 +223,10 @@ def main():
     if o.cmd == 'open':
         p = pathlib.Path(o.path).resolve()   # 開くのは、自分の置き場所にある絵だけ
         if p.suffix not in ('.png', '.jpg') or not p.is_relative_to(HOME.resolve()) or not p.is_file(): die('開ける絵ではありません')
-        if platform.system() == 'Windows': os.startfile(p)
-        else: subprocess.run(['open' if platform.system() == 'Darwin' else 'xdg-open', str(p)], check=True)
+        try:
+            if platform.system() == 'Windows': os.startfile(p)
+            else: subprocess.run(['open' if platform.system() == 'Darwin' else 'xdg-open', str(p)], check=True)
+        except (OSError, subprocess.CalledProcessError): die(f'画像ビューアで開けませんでした。絵の場所: {p.as_posix()}')
         return print('手元の画像ビューアで開きました')
     db = load()
     b = board_of(db)
@@ -234,15 +240,15 @@ def main():
         find(db, o.number); src = made(o.events); (HOME/'works').mkdir(exist_ok=True); stem = time.strftime('%Y%m%d_%H%M%S')+f'_{o.number:02}'
         p = HOME/'works'/f'{stem}.png'; k = 2
         while p.exists(): p = HOME/'works'/f'{stem}_{k}.png'; k += 1
-        shutil.copy2(src, p); print('picture', p)
+        shutil.copy2(src, p); print('picture', p.as_posix())
     elif o.cmd == 'change':
         s = find(db, o.number); h = dict(op='change', number=o.number, before=s['current'], board=b and b['id'], cell=b and b['cells'].get(str(o.number)))
         img = put_picture(db, b, o.events, o.number); s['versions'].append(dict(name=o.name or now(s)['name'], text=o.text, image=img)); s['current'] = len(s['versions'])-1
-        db['history'].append(h); db['starter_sheet'] = None; print('sheet', build_sheet(db, b))
+        db['history'].append(h); db['starter_sheet'] = None; print('sheet', build_sheet(db, b).as_posix())
     elif o.cmd == 'add':
         n = max((s['number'] for s in db['styles']), default=0)+1; img = put_picture(db, b, o.events, n)
         db['styles'].append(dict(number=n, current=0, versions=[dict(name=o.name, text=o.text, image=img)]))
-        db['history'].append(dict(op='add', number=n)); db['starter_sheet'] = None; print('number', n); print('sheet', build_sheet(db, b))
+        db['history'].append(dict(op='add', number=n)); db['starter_sheet'] = None; print('number', n); print('sheet', build_sheet(db, b).as_posix())
     elif o.cmd == 'undo':
         h = next((h for h in reversed(db['history']) if o.number in (None, h['number'])), None) or die('戻せる変更がありません')
         s = find(db, h['number']); k = str(h['number'])
@@ -254,7 +260,7 @@ def main():
             db['styles'].remove(s); db.setdefault('put_away', []).append(s)
             for x in db.get('boards', []): x['cells'].pop(k, None)
         else: die('あとから足した番号があるので、この番号だけは外せません')
-        db['history'].remove(h); db['starter_sheet'] = None; print('number', h['number'], h['op']); print('sheet', build_sheet(db, b))
+        db['history'].remove(h); db['starter_sheet'] = None; print('number', h['number'], h['op']); print('sheet', build_sheet(db, b).as_posix())
 
 
 main()

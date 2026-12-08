@@ -12,7 +12,64 @@ Claude Code で絵を作るスキルです。
 - Codex CLI と、そのログイン。絵は Codex に入っている画像生成で作るので、Codex の利用枠が減ります。一覧は16種ごとに1枚（17種なら2枚）、仕上げ・変更・追加も1枚ずつ作ります。失敗して作り直すと、その分も減ります
 - Python 3.9 以上と Pillow（一覧を切り分けて、番号と名前を入れるため）
 
-確かめた環境は、macOS、Claude Code 2.1.339、codex-cli 0.174.0、Python 3.14.7、Pillow 12.3.0 です。Python 3.9 は文法だけ確かめました。Windows と Linux では試していません。
+## 使う PC ごとの準備
+自分の PC の所だけ見てください。Claude Code と Codex にログインしたあと、どの PC でも、下の「入れ方」に進みます。
+
+### Mac
+1. [Claude Code](https://code.claude.com/docs/en/setup) と [Codex CLI](https://github.com/openai/codex) を入れる
+2. ターミナルで次を打つ
+
+```bash
+python3 -m pip install pillow
+codex login
+```
+
+- 絵が開く場所：プレビューなど、いつもの画像ビューア
+- うまくいかないとき：`externally-managed-environment` と出たら、Claude Code に「このスキルで使う Pillow を、この Mac に合う方法で入れて」と頼む
+
+### Windows
+WSL を使わず、Windows にそのまま入れる形がおすすめです。Claude Code も Codex も、公式にこの形で動かせます。このスキルの命令は Git Bash で動くので、Git for Windows も入れます。
+
+1. PowerShell で、次を1行ずつ打つ
+
+```powershell
+winget install --id Git.Git -e --source winget
+winget install 9NQ7512CXL7T -e
+irm https://claude.ai/install.ps1 | iex
+powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
+```
+
+上から、Git for Windows、Python（公式の Python install manager）、Claude Code、Codex CLI です。
+
+2. PowerShell を開き直して、次を打つ
+
+```powershell
+python -m pip install pillow
+codex login
+```
+
+- 絵が開く場所：フォトなど、いつもの画像ビューア
+- うまくいかないとき：`python` でストアが開いたら、Windows の設定で「アプリ実行エイリアス」を探し、「Python (default)」をオンにする。Claude Code が Git Bash を見つけられないときは、[公式の説明](https://code.claude.com/docs/en/setup#set-up-on-windows)のとおりに Git Bash の場所を設定する
+
+ふだん WSL2 の中で Claude Code を使っている人は、下の Linux の手順を WSL2 の中で打ちます。
+
+### Linux（Ubuntu・Debian）
+```bash
+sudo apt install git curl python3-pil fonts-noto-cjk bubblewrap xdg-utils
+curl -fsSL https://claude.ai/install.sh | bash
+curl -fsSL https://chatgpt.com/codex/install.sh | sh
+codex login
+```
+
+`fonts-noto-cjk` は一覧に日本語の名前を入れるため、`bubblewrap` は Codex を読み取りだけで動かすために入れます。
+
+- 絵が開く場所：いつもの画像ビューア。画面のないサーバーや WSL2 で開けないときは、Claude が絵の場所を伝えるので、そのファイルを開く
+- うまくいかないとき：「日本語の書体が見つかりません」と出たら、`fonts-noto-cjk` が入っているかを見る。ほかの Linux では、日本語の書体のファイルの場所を、環境変数 `EGARA_FONT` に入れる。ブラウザが開かずログインできないときは、`codex login --device-auth` を使う
+
+### 確かめた範囲
+- Mac：頼む所から絵の仕上げまで動きました（Claude Code 2.1.339、codex-cli 0.174.0、Python 3.14.7、Pillow 12.3.0）
+- Windows と Linux：一覧を切り分けて番号を入れる道具（`egara.py`）と、絵を作る命令の形を、GitHub の[自動テスト](https://github.com/mochi-skills/egara/actions)で動かします。結果はリンク先で見られます。テストでは Codex の代わりに、にせの絵を使います
+- Windows と Linux で Codex が絵を作る所は、自分の PC での最初の1回が確かめになります。まず「喫茶店の猫の絵がほしい」と頼んでみてください。止まったら、出た文をそのまま Claude Code に貼って「直し方を教えて」と頼むか、[Issues](https://github.com/mochi-skills/egara/issues) に、PC の種類と出た文を書いてください（名前や鍵が入っていないかを見てから）
 
 ## 入れ方
 入れるのは、最初の1回だけです。取ってくるのに使ったフォルダ（`egara`）が残ることがありますが、入れたあとは消しても動きます。
@@ -20,7 +77,7 @@ Claude Code で絵を作るスキルです。
 ### どのフォルダでも使う（おすすめ）
 Claude Code を開き、このリポジトリの場所を渡して「このスキルを、どのフォルダでも使えるように入れて」と言います。`~/.claude/skills/egara` に入ります。入れたあと、Claude Code を開き直します。
 
-手で入れるときは、次を打ちます。
+手で入れるときは、次を打ちます（Windows では Git Bash で打ちます）。
 
 ```bash
 git clone https://github.com/mochi-skills/egara
@@ -28,12 +85,12 @@ mkdir -p ~/.claude/skills
 cp -R egara/skills/egara ~/.claude/skills/
 ```
 
-`~/.claude/skills` に置いたスキルは、その PC のどのフォルダでも使えると、[Claude Code の公式の説明](https://code.claude.com/docs/en/skills)にあります。Claude Code に頼む入れ方で、一覧が出る所まで確かめました。クラウドで動く Claude Code では読みこまれません。
+`~/.claude/skills` に置いたスキルは、その PC のどのフォルダでも使えると、[Claude Code の公式の説明](https://code.claude.com/docs/en/skills)にあります。Windows では `~/.claude` は `%USERPROFILE%\.claude` のことです。Mac では、Claude Code に頼む入れ方で、一覧が出る所まで確かめました。入れたのに始まらないときは、下の「うまくいかないとき」を見てください。クラウドで動く Claude Code では読みこまれません。
 
 ### 1つのフォルダだけで使う
 使いたいフォルダで Claude Code を開き、このリポジトリの場所を渡して「このスキルを、このフォルダに入れて」と言います。そのフォルダの `.claude/skills/egara` に入ります。入れたあと、Claude Code を開き直します。この入れ方は、GitHub の URL を渡して入ることも含めて、`claude -p` で確かめました。
 
-手で入れるときは、使いたいフォルダで次を打ちます。
+手で入れるときは、使いたいフォルダで次を打ちます（Windows では Git Bash で打ちます）。
 
 ```bash
 git clone https://github.com/mochi-skills/egara
@@ -65,13 +122,13 @@ cp -R egara/skills/egara .claude/skills/
 - 変更したあとに別の題材の一覧を作り、そこで「戻して」と言うと、描き方は戻りますが、今の一覧のその番号の絵は変わりません
 
 ## 絵が出る場所
-- Mac の画像ビューアに、別のウィンドウで開きます
+- いつもの画像ビューアに、別のウィンドウで開きます。開けないときは、Claude が絵の場所を伝えます
 - Remote Control につないでいるときは、スマホの Claude の会話に一覧が出ました
 
 ## 確認の画面について
 設定によって、次の確認が出ます。
 1. はじめて開くフォルダでは、Claude Code が、そのフォルダを信頼するかを聞きます
-2. 普通の言葉で頼むと、スキルを始めてよいかの確認が出ることがあります。`/egara 喫茶店の猫の絵がほしい` と打って始めると、この確認は出ませんでした（`claude -p` の default の設定で確かめました。対話の画面では、まだ確かめていません）
+2. 普通の言葉で頼むと、スキルを始めてよいかの確認が出ることがあります。許可すると続きます。確認を減らしたいときは、`/egara 喫茶店の猫の絵がほしい` と打って始めてみてください（`claude -p` の default の設定では、この確認が出ませんでした）
 3. 一覧を作るときと、番号を返したあとに、絵を作る Codex の命令の確認が出ます。この命令は、先に許可していません。命令の中に、Claude が組み立てたプロンプトがそのまま入っています
 4. スマホやブラウザの会話に絵を送るときに、送ってよいかの確認が出ます（対話の画面の default の設定で、一覧を送るときに出ました）
 
@@ -79,7 +136,7 @@ cp -R egara/skills/egara .claude/skills/
 
 ## うまくいかないとき
 - 絵ができない：`codex login status` で、Codex にログインしているかを見る
-- 一覧が出ない：`python3 -c "import PIL; print(PIL.__version__)"` で、Pillow が入っているかを見る。なければ `python3 -m pip install pillow`
+- 一覧が出ない：`python3 -c "import PIL; print(PIL.__version__)"` で、Pillow が入っているかを見る。なければ、「使う PC ごとの準備」のとおりに入れる。Windows では `python3` を `python` に替える
 - スキルが始まらない：`~/.claude/skills/egara/SKILL.md` があるかを見る。1つのフォルダだけに入れたときは、そのフォルダの `.claude/skills/egara/SKILL.md` を見て、そのフォルダで Claude Code を開いているかも確かめる。ファイルがあれば、Claude Code を開き直す
 
 ## 外に送る物
