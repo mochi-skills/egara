@@ -15,28 +15,30 @@ Claude Code で絵を作るスキルです。
 確かめた環境は、macOS、Claude Code 2.1.339、codex-cli 0.174.0、Python 3.14.7、Pillow 12.3.0 です。Python 3.9 は文法だけ確かめました。Windows と Linux では試していません。
 
 ## 入れ方
-入れるのは、最初の1回だけです。
+入れるのは、最初の1回だけです。取ってくるのに使ったフォルダ（`egara`）が残ることがありますが、入れたあとは消しても動きます。
 
 ### どのフォルダでも使う（おすすめ）
 Claude Code を開き、このリポジトリの場所を渡して「このスキルを、どのフォルダでも使えるように入れて」と言います。`~/.claude/skills/egara` に入ります。入れたあと、Claude Code を開き直します。
 
-手で入れるときは、このリポジトリを手元に置き、次を打ちます。
+手で入れるときは、次を打ちます。
 
 ```bash
+git clone https://github.com/mochi-skills/egara
 mkdir -p ~/.claude/skills
-cp -R ＜このリポジトリの場所＞/skills/egara ~/.claude/skills/
+cp -R egara/skills/egara ~/.claude/skills/
 ```
 
-`~/.claude/skills` に置いたスキルは、その PC のどのフォルダでも使えると、[Claude Code の公式の説明](https://code.claude.com/docs/en/skills)にあります。この入れ方は、まだ実際には試していません。クラウドで動く Claude Code では読みこまれません。
+`~/.claude/skills` に置いたスキルは、その PC のどのフォルダでも使えると、[Claude Code の公式の説明](https://code.claude.com/docs/en/skills)にあります。Claude Code に頼む入れ方で、一覧が出る所まで確かめました。クラウドで動く Claude Code では読みこまれません。
 
 ### 1つのフォルダだけで使う
-使いたいフォルダで Claude Code を開き、このリポジトリの場所を渡して「このスキルを、このフォルダに入れて」と言います。そのフォルダの `.claude/skills/egara` に入ります。入れたあと、Claude Code を開き直します。この入れ方は、`claude -p` で確かめました。
+使いたいフォルダで Claude Code を開き、このリポジトリの場所を渡して「このスキルを、このフォルダに入れて」と言います。そのフォルダの `.claude/skills/egara` に入ります。入れたあと、Claude Code を開き直します。この入れ方は、GitHub の URL を渡して入ることも含めて、`claude -p` で確かめました。
 
 手で入れるときは、使いたいフォルダで次を打ちます。
 
 ```bash
+git clone https://github.com/mochi-skills/egara
 mkdir -p .claude/skills
-cp -R ＜このリポジトリの場所＞/skills/egara .claude/skills/
+cp -R egara/skills/egara .claude/skills/
 ```
 
 ## 使い方
@@ -50,7 +52,7 @@ cp -R ＜このリポジトリの場所＞/skills/egara .claude/skills/
 | 「版画っぽいのを足して」 | 17番として足す。次の題材の一覧にも入る |
 | 「戻して」 | 最後の変更か追加を取り消す |
 
-かかった時間は、一覧が141〜155秒、番号を返してから絵ができるまでが58〜65秒でした（どちらも4つの題材）。時間は、使う環境や混みぐあいで変わります。17種で一覧を作ったときは、2回に分けて作るので207秒でした。
+かかった時間は、一覧が141〜193秒、番号を返してから絵ができるまでが58〜84秒でした（どちらも5つの題材）。時間は、使う環境や混みぐあいで変わります。17種で一覧を作ったときは、2回に分けて作るので207秒でした。
 
 ### 絵柄
 - アニメ：テレビアニメ、劇場アニメ、昔のセル画、レトロSF、少年バトル、少女まんが風、ちびキャラ、絵本風アニメ、ラフな作画、3Dアニメ
