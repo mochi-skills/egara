@@ -67,7 +67,7 @@ class Egara(unittest.TestCase):
         first = json.loads(self.run_tool('list')); self.assertEqual(len(first['styles']), 16); self.assertIsNone(first['topic'])
         self.ask(do='list', title='喫茶店の猫', scene='猫が1匹', read='「人物」は猫'); self.assertFalse((self.home/'request.json').exists())
         now = json.loads(self.draw()); self.assertEqual(now['topic']['title'], '喫茶店の猫'); args, text = self.seen(); self.assertIn('どのコマも同じ場面: 猫が1匹', text)
-        self.assertEqual(args[args.index('-s')+1], 'read-only'); self.assertFalse([x for x in args if x.startswith('--image')]); self.assertNotIn('猫', ''.join(args[args.index('-C')+2:]))
+        self.assertEqual(args[args.index('-s')+1], 'read-only'); self.assertIn('--ignore-user-config', args); self.assertIn('--ignore-rules', args); self.assertFalse([x for x in args if x.startswith('--image')]); self.assertNotIn('猫', ''.join(args[args.index('-C')+2:]))
         for s in now['styles']: self.assertTrue(pathlib.Path(s['cell']).is_file()); self.assertNotIn('\\', s['cell'])
         self.run_tool('finish', '2'); self.assertTrue(pathlib.Path(self.draw().split(' ', 1)[1].strip()).is_file()); args, text = self.seen()
         self.assertTrue([x for x in args if x.startswith('--image=')]); self.assertIn('「人物」は猫', text)
@@ -98,12 +98,32 @@ class Egara(unittest.TestCase):
         self.ask(do='list', title='猫', scene='猫', read='猫'); self.assertIn('もう1回だけ', self.draw(ok=False, BROKEN='1')); self.assertEqual(json.loads(self.draw())['topic']['title'], '猫')
         self.ask(do='list', title='犬', scene='犬', read='犬'); self.draw(ok=False, BROKEN='1'); self.assertIn('2回だめでした', self.draw(ok=False, BROKEN='1')); self.run_tool('ready', ok=False)
 
+    def test_after_failure(self):
+        """途中で止まっても、次の正しい依頼が通る。"""
+        self.run_tool('list'); self.home.joinpath('request.json').write_text('{"do": "list", "title": "x", "scene": "\\ud83d", "read": "x"}', encoding='utf-8')
+        self.assertIn('書き直してください', self.run_tool('ready', ok=False))
+        self.ask(do='list', title='猫', scene='猫 \U0001F431', read='猫'); self.draw()
+        p = pathlib.Path(self.styles()[1]['cell']); p.rename(p.with_suffix('.bak')); self.assertIn('見本の絵がありません', self.run_tool('finish', '2', ok=False)); p.with_suffix('.bak').rename(p)
+        last = max(int(x.name) for x in (self.home/'runs').iterdir()); (self.home/'runs'/f'{last+1:04}').mkdir()   # 番号を保存する前に止まった形
+        self.run_tool('finish', '2'); self.assertIn('picture', self.draw())
+
+    def test_two_talks(self):
+        """絵を作っている間に別の依頼が入ったら、先の絵を、あとの依頼の絵としてしまわない。"""
+        self.run_tool('finish', '2'); a = pathlib.Path(self.run_tool('ready').strip()).name; self.run_tool('finish', '3')
+        self.assertIn('ほかの会話', self.run_tool('store', a, ok=False)); self.assertFalse((self.home/'works').exists()); self.assertIn('_03.png', self.draw())
+
+    @unittest.skipIf(WIN, 'Windows の権限は、形が違う')
+    def test_private(self):
+        self.run_tool('finish', '2'); mode = lambda p: p.stat().st_mode & 0o777
+        self.assertEqual((mode(self.home), mode(self.home/'runs')), (0o700, 0o700)); self.home.chmod(0o755); (self.home/'runs').chmod(0o755)
+        self.run_tool('finish', '3'); self.assertEqual((mode(self.home), mode(self.home/'runs')), (0o755, 0o755))
+
     def test_only_real_pictures(self):
         """Codex の絵の置き場所の外、リンク、絵でない物は受け取らない。"""
         box = self.codex/'generated_images'; box.mkdir(parents=True); Image.new('RGB', (80, 100), 'red').save(self.codex/'out.png'); Image.new('RGB', (80, 100), 'red').save(box/'in.png')
         def take(tid):
-            self.run_tool('finish', '2'); (pathlib.Path(self.run_tool('ready').strip())/'events.jsonl').write_text(json.dumps({'type': 'thread.started', 'thread_id': tid}), encoding='utf-8')
-            self.assertIn('絵ができていません', self.run_tool('store', ok=False)); self.assertFalse((self.home/'works').exists())
+            self.run_tool('finish', '2'); d = pathlib.Path(self.run_tool('ready').strip()); (d/'events.jsonl').write_text(json.dumps({'type': 'thread.started', 'thread_id': tid}), encoding='utf-8')
+            self.assertIn('絵ができていません', self.run_tool('store', d.name, ok=False)); self.assertFalse((self.home/'works').exists())
         for t in ('..', '.', '', '/', '../..', 'a/..', None, str(self.codex)): take(t)
         t = str(uuid.uuid4()); (box/t).mkdir(); (box/t/'a.png').write_text('secret'); take(t)
         if WIN: return   # Windows のリンクは、作るのに特別な権限が要る
@@ -119,7 +139,7 @@ class Egara(unittest.TestCase):
 
     def test_messages(self):
         self.assertIn('EGARA_FONT の書体がありません', self.run_tool('list', ok=False, EGARA_FONT=str(self.dir/'none.ttf')))
-        self.assertIn('用意した依頼がありません', self.run_tool('ready', ok=False)); self.assertIn('用意した依頼がありません', self.run_tool('store', ok=False))
+        self.assertIn('用意した依頼がありません', self.run_tool('ready', ok=False)); self.assertIn('用意した依頼がありません', self.run_tool('store', '1', ok=False))
         self.assertIn('number は数字だけ', self.ask(ok=False, do='change', number='2; echo', fix='x', text='x')); self.assertIn('余分な欄', self.ask(ok=False, do='add', name='x', text='x', run='../x'))
 
     @unittest.skipIf(WIN, 'Windows は、絵を開く道具がいつもある')

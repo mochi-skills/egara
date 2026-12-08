@@ -13,6 +13,7 @@ HOME = pathlib.Path(os.environ.get('EGARA_HOME') or pathlib.Path.home()/'.local/
 DB = HOME/'styles.json'
 REQ = HOME/'request.json'
 PER = 16   # 1枚の見本帳に並べる数
+MINE = 0o777 if platform.system() == 'Windows' else 0o700   # 新しく作る置き場所は、自分だけが読める
 for s in (sys.stdout, sys.stderr): s.reconfigure(encoding='utf-8')   # Windows では、そのままだと日本語を出せないことがある
 
 
@@ -31,7 +32,7 @@ def pil():
 
 def load():
     if not DB.exists():
-        pil()
+        pil(); HOME.mkdir(mode=MINE, parents=True, exist_ok=True)
         (HOME/'samples').mkdir(parents=True, exist_ok=True)
         for p in (SKILL/'starter/samples').glob('*.jpg'):
             shutil.copy2(p, HOME/'samples'/p.name)
@@ -170,8 +171,8 @@ FIELDS = {   # do ごとの、要る欄と、なくてもよい欄
 def request():
     """Claude が書いた request.json を確かめて読む。"""
     if REQ.is_symlink() or not REQ.is_file(): die('依頼のファイルが、普通のファイルではありません')
-    try: q = json.loads(REQ.read_text(encoding='utf-8-sig'))
-    except ValueError as e: die(f'依頼が JSON として読めません（{e}）。書き直してください')
+    try: q = json.loads(REQ.read_text(encoding='utf-8-sig')); json.dumps(q, ensure_ascii=False).encode('utf-8')   # 壊れた絵文字も、ここで断る
+    except ValueError as e: die(f'依頼が、UTF-8 の JSON として読めません（{e}）。書き直してください')
     if not isinstance(q, dict) or q.get('do') not in FIELDS: die('do は list・draw・change・add のどれかです')
     need, may = FIELDS[q['do']]; bad = [k for k in need if k not in q]+[k for k in q if k not in ('do', *need, *may)]
     if bad: die('足りない欄か、余分な欄があります: '+', '.join(bad))
@@ -207,7 +208,10 @@ def words(db, q, b):
 def start(db, q, tries=0):
     """Codex に渡す物を、新しい runs/番号 に置く。"""
     text, ref = ask(db) if q['do'] == 'list' else words(db, q, board_of(db))
-    db['last_run'] = db.get('last_run', 0)+1; d = HOME/'runs'/f"{db['last_run']:04}"; (d/'work').mkdir(parents=True)
+    if ref and not ref.is_file(): die(f'見本の絵がありません: {ref.as_posix()}')
+    runs = HOME/'runs'; runs.mkdir(mode=MINE, exist_ok=True); k = db.get('last_run', 0)+1
+    while (runs/f'{k:04}').exists(): k += 1   # 途中で止まった回のフォルダは、飛ばす
+    db['last_run'] = k; d = runs/f'{k:04}'; (d/'work').mkdir(parents=True)
     (d/'prompt.txt').write_text(text+'\n', encoding='utf-8')
     if ref: shutil.copyfile(ref, d/'ref.jpg')
     db['job'] = {**q, 'run': d.name, 'tries': tries, 'board': db.get('board')}; save_db(db)
@@ -283,9 +287,10 @@ def add_board(db, d):
     build_sheet(db, board_of(db)); show(db)
 
 
-def store(db):
-    """Codex が作った絵をしまう。できていなければ、1回だけ同じ物を用意し直す。"""
+def store(db, run):
+    """Codex が作った絵をしまう。できていなければ、1回だけ同じ物を用意し直す。run は、絵を作りはじめたときの runs の番号。"""
     d = run_dir(db); q = db['job']; n = q.get('number')
+    if int(d.name) != run: die('絵を作っている間に、ほかの会話が別の絵を頼みました。この絵はしまいません。作り直さず、使う人に伝えてください')
     if q['do'] == 'list': return add_board(db, d)
     b = next((x for x in db.get('boards', []) if x['id'] == q['board']), None)
     try: pic = made(d)
@@ -333,7 +338,8 @@ def show_picture(db, what):
 
 def main():
     a = argparse.ArgumentParser(); sub = a.add_subparsers(dest='cmd', required=True)
-    for c in ('list', 'ready', 'store'): sub.add_parser(c)
+    for c in ('list', 'ready'): sub.add_parser(c)
+    p = sub.add_parser('store'); p.add_argument('run', type=int)
     p = sub.add_parser('finish'); p.add_argument('number', type=int)
     p = sub.add_parser('undo'); p.add_argument('number', type=int, nargs='?')
     p = sub.add_parser('open'); p.add_argument('what', choices=('sheet', 'work', 'starter'))
@@ -343,7 +349,7 @@ def main():
         if REQ.exists() or REQ.is_symlink(): prepare(db, request())
         print(run_dir(db).as_posix())
     elif o.cmd == 'finish': prepare(db, dict(do='finish', number=o.number)); print('用意できました。絵を作る命令を打ってください')
-    elif o.cmd == 'store': store(db)
+    elif o.cmd == 'store': store(db, o.run)
     elif o.cmd == 'undo': undo(db, board_of(db), o.number)
     else: show_picture(db, o.what)
 
